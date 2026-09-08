@@ -71,7 +71,7 @@ subplot(2,1,2); plot(t,ulog,'LineWidth',1.6); grid on; ylabel('u [PWM]'); xlabel
 out=fullfile(fileparts(mfilename('fullpath')),'..','data','coeficientes_hinf_mixsyn.txt');
 fid=fopen(out,'w');
 fprintf(fid,'// H-INF mixsyn, Ts=%.3f, HGAIN=%.3f, gamma=%.6f\n',Ts,HGAIN,gamma);
-fprintf(fid,'const float num[%d]={',nb); fprintf(fid,' %.9gf,',num); fprintf(fid,' };\n');
-fprintf(fid,'const float den[%d]={',na); fprintf(fid,' %.9gf,',den); fprintf(fid,' };\n');
+fprintf(fid,'const float num[%d]={',nb); fprintf(fid,' %.9ef,',num); fprintf(fid,' };\n');
+fprintf(fid,'const float den[%d]={',na); fprintf(fid,' %.9ef,',den); fprintf(fid,' };\n');
 fclose(fid);
 fprintf('Coeficientes guardados en: %s\n',out);
