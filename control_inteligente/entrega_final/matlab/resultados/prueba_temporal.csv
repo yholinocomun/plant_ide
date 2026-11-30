@@ -1,0 +1,8 @@
+metodo,RMSE,unidad
+MLP mando,1.42543583174928,PWM
+ANFIS mando,0.0338029763205312,PWM
+NARX 1 paso,0.0634203414095831,grados
+Persistencia 1 paso,0.159076878630507,grados
+NARX 10 pasos,0.111447165738813,grados
+Persistencia 10 pasos,0.620126828201744,grados
+Físico 10 pasos,2.04942284355031,grados

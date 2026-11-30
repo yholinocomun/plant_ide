@@ -1,0 +1,2 @@
+N,duracion_s,dt_min_ms,dt_med_ms,dt_max_ms,RMS_deg,e_min_deg,e_max_deg,de_max_dps,deriva_m,recorrido_m,pico_PWM,saturacion_pct,muestras_excitadas,residuo_ley_PWM
+9012,90.114239,9.99999999999091,10.0000000000051,10.0060000000042,0.397219910927932,-1.4279,1.317,41.342,0.03705,0.03741,139,0,0,0.0041000000000011
