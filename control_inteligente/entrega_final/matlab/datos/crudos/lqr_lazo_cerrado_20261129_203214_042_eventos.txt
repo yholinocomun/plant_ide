@@ -1,0 +1,2 @@
+0.001 # CONFIG inv=-1 gyroSign=-1 control=1 pos=0 Kp=59.50 Kd=1.70
+4.286 # CONFIG inv=-1 gyroSign=-1 control=1 pos=0 Kp=59.50 Kd=1.70
