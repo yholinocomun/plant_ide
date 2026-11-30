@@ -1,5 +1,7 @@
 # Control inteligente del balancín: captura en lazo cerrado
 
+La entrega final en Windows está en [entrega_final](entrega_final/README.md). El punto de entrada reproducible es [main.m](entrega_final/matlab/main.m).
+
 Primera etapa: adquirir datos reales con el controlador LQR seleccionado por el usuario, revisar calidad y normalizar sin perder unidades ni procedencia. El proyecto anterior se conserva como referencia. La base seleccionada es `balancin/proyecto/firmware/balance_LQR.ino`: Kang_p=59.50, Kang_d=1.70, Kpos_p=30.36, Kpos_d=61.09, calibración indicada por el usuario: GYRO_BIAS_FIJO=0.268195, ANGULO_CERO_FIJO=4.977598 y SETPOINT_FIJO=0.0. Se conserva usePos=false y gyroSign=-1; inv=-1 reproduce una inversion del mando. Las ganancias son las guardadas en el archivo LQR; la calibración procede exclusivamente del código H-infinito pegado por el usuario el 29 de noviembre de 2026. No se trasladan HGAIN ni los coeficientes IIR. Los cambios por teclado del firmware original no se guardan al reiniciar. No se han adquirido datos nuevos ni se ha validado este firmware en el robot.
 
 ## Funcionamiento autonomo V3

@@ -1,0 +1,93 @@
+% Plantilla de artículo proporcionada por el curso.
+\documentclass[3p,twocolumn]{elsarticle}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{lmodern,amsmath,graphicx,booktabs}
+\usepackage[hidelinks]{hyperref}
+\input{generados/cifras}
+\journal{Control Inteligente · MT5307}
+\newcommand{\grafica}[3]{\begin{figure}[tb]\centering\includegraphics[width=.98\columnwidth]{imagenes/img_#1/#2.pdf}\caption{#3}\end{figure}}
+\begin{document}
+\begin{frontmatter}
+\title{Regulación angular de un robot balancín con cinco técnicas de control inteligente}
+\author{Yholiño Comun}\author{Carlos Goicochea}\author{Mabel Victorio}\author{Leydi Cordova}
+\address{Ingeniería Electrónica y Mecatrónica, Universidad de Ingeniería y Tecnología, Lima, Perú}
+\begin{abstract}
+Se compara la regulación de un robot de dos ruedas mediante Mamdani, un PD sintonizado por enjambre de partículas, una red neuronal, ANFIS y Sugeno. Un registro LQR de \Duracion~s proporciona una referencia experimental de \RmsLqr$^\circ$ de error eficaz y permite estimar dos leyes de mando locales. En un modelo no lineal, los cinco diseños recuperan la banda de $\pm0.5^\circ$ desde $3^\circ$. El tiempo de establecimiento nominal varía entre \TiempoRango~s. ANFIS reduce el error integrado y el PD sintonizado reduce el esfuerzo eficaz. La captura carece de excitación externa. \EstadoBanco
+\end{abstract}
+\begin{keyword}Péndulo invertido \sep control difuso \sep optimización por enjambre \sep control neuronal \sep sistemas neurodifusos\end{keyword}
+\end{frontmatter}
+
+\section{Introducción}
+En un robot balancín, las ruedas deben desplazar el punto de apoyo para que el cuerpo recupere la vertical. El equilibrio angular puede coexistir con una deriva longitudinal apreciable. Grasser et al.~\cite{joe} muestran el acoplamiento entre el movimiento del eje y la inclinación en una plataforma de dos ruedas. En la planta estudiada, el PWM presenta una zona muerta y la medición angular combina acelerómetro y giróscopo. Ambos efectos condicionan el mando al pasar por la vertical.
+
+El problema consiste en mantener $\theta_r=0^\circ$ con $|u|\leq255$ PWM. Se retoman tres metas del avance desde $3^\circ$ de inclinación inicial: entrar y permanecer en $\pm0.5^\circ$ antes de 1.5~s, limitar el sobrepaso al 20\,\% y alcanzar un RMS angular inferior a $0.5^\circ$ en el último segundo. Se observa la posición $x$ para cuantificar la deriva. La comparación confronta reglas lingüísticas~\cite{mamdani}, sintonía numérica y leyes aprendidas de un controlador conocido~\cite{jang}.
+
+\section{Modelo y caracterización}
+Sean $x$ el avance del eje, $\theta$ la inclinación en radianes, $a=Ml$ y $P=M+2(m_w+J_w/r^2)$. Bajo rodadura sin deslizamiento, la fuerza de tracción y el momento sobre el cuerpo dan
+\begin{align}
+ P\ddot x + a\cos\theta\,\ddot\theta &= \tau/r+a\sin\theta\,\dot\theta^2,\\
+ a\cos\theta\,\ddot x+I_p\ddot\theta &= ag\sin\theta-\tau.
+\end{align}
+Se heredan del avance $M=0.710$~kg, $m_w=0.095$~kg por rueda, $r=0.037$~m, $l=0.10$~m, $I_p=0.01172$~kg\,m$^2$ y $J_w=m_wr^2/2$. Se adopta $\tau=-0.00054u$ en N\,m. El signo traduce la convención del PWM físico al eje del modelo. La captura proporciona PWM y no incluye una medición directa de par. La ganancia de actuación es un supuesto que se somete a sensibilidad.
+
+El ESP32-S3 registra $\theta$, velocidad angular, posición y velocidad longitudinal, mando calculado $u_c$ y PWM aplicado $u$. A referencia constante se tiene $e=-\theta$ y $\dot e=-\omega$ en grados y grados/s. Con el lazo de posición deshabilitado, la ley de adquisición es $u_c=59.50e+1.70\dot e$. El firmware trunca el mando a un entero entre $-255$ y $255$. Por debajo de 3 cuentas en magnitud aplica cero; en los demás casos añade 30 cuentas en el sentido del mando y limita a 255.
+
+\grafica{toma_datos}{cobertura}{Cobertura de la corrida LQR. La concentración cerca del origen delimita el dominio observado para el aprendizaje supervisado.}
+En la captura principal, el error cubre de \MinError$^\circ$ a \MaxError$^\circ$ y $|\dot e|$ llega a \MaxVel$^\circ$/s. La entrada depende de la medición realimentada y la perturbación externa registrada es cero. Una buena predicción dentro de la corrida puede deberse en parte a esta dependencia y a la correlación temporal. Se mantienen el modelo mecánico como hipótesis de diseño y el predictor NARX como caracterización local.
+
+\section{Diseño de los controladores}
+\paragraph{Mamdani y Sugeno.}
+Se escalan y recortan las entradas $v_1=e/2$, $v_2=\dot e/35$ al intervalo $[-2,2]$. Cada entrada tiene cinco etiquetas con centros enteros $i=-2,\ldots,2$ y pertenencias $\mu_i(v)=\max(0,1-|v-i|)$. Las 25 reglas asignan el consecuente $k=\mathrm{sat}_{[-2,2]}(i+j)$ a cada par $(i,j)$. Por ejemplo, un error positivo grande y una derivada negativa grande se compensan y activan el consecuente central. En Mamdani, los consecuentes triangulares se centran en $90k$ PWM, con semiancho 90; se combinan por mínimo y máximo y se calcula el centroide en $[-225,225]$ con paso 3 PWM. En Sugeno de orden cero el consecuente es el valor puntual $90k$. El mando es su promedio ponderado por $\mu_i(v_1)\mu_j(v_2)$.
+
+\paragraph{PD sintonizado con PSO.}
+Las partículas representan $(K_p,K_d)$ para $u_c=K_pe+K_d\dot e$. La velocidad de búsqueda combina inercia y atracción hacia buenas posiciones propias y del enjambre. Se usan 16 partículas y hasta 18 iteraciones, con $15\le K_p\le85$ y $0.4\le K_d\le6$. En el modelo linealizado se minimiza
+\[
+ J=\sum_{\text{casos}}\sum_k T_s\bigl(|e_k|+0.002|u_k|\bigr).
+\]
+El diseño utiliza dos episodios de 2.5~s, desde $+2^\circ$ con ganancia nominal y $-4^\circ$ con eficacia del 85\,\%. El ajuste resultante es $K_p=\KpPso$ PWM/grado y $K_d=\KdPso$ PWM/(grado/s).
+
+\paragraph{Control neuronal y predictor NARX.}
+La red de mando aprende $[e,\dot e]\mapsto u_c$. Se ajusta una capa oculta de ocho neuronas con tangente hiperbólica y salida lineal. Se estandariza con estadísticas del bloque inicial. El entrenamiento usa retropropagación, lotes de 128, paso 0.008 y momento 0.85 durante 100 épocas; se conserva la época de menor error de validación. Una segunda red de ocho neuronas estima el incremento angular a partir de $[y_k,y_{k-1},u_k,u_{k-1}]$. Al acumular ese incremento se obtiene $\hat y_{k+1}$; en predicción libre se realimentan las salidas estimadas. El primer aprendizaje reproduce un mando y el segundo evalúa la dinámica local.
+
+\paragraph{ANFIS.}
+Una partición de tres gaussianas por entrada produce nueve reglas Sugeno de primer orden. Para entradas normalizadas $\xi$, cada regla entrega $p_i\xi_1+q_i\xi_2+r_i$. La media ponderada de estas salidas aproxima $u_c$. El entrenamiento híbrido alterna mínimos cuadrados en los consecuentes y ajuste por gradiente en las premisas~\cite{jang}. Se elige por validación entre 15 épocas. En ambos controladores aprendidos se limita cada entrada a los extremos de entrenamiento y se resta el mando en el origen.
+
+\paragraph{Datos y adaptación de laboratorio.}
+Los bloques cronológicos contienen \Bloques{} muestras para ajuste, selección y prueba. La normalización se calcula en el primer bloque. Los retardos del NARX quedan dentro de cada partición. Se adaptaron la base de reglas del laboratorio 3, el costo de simulación del laboratorio 4, la retropropagación de semana 12 y el esquema de supervisión del laboratorio 6~\cite{curso}. Se usaron Fuzzy Logic Toolbox para ANFIS y Global Optimization Toolbox para PSO~\cite{mw}.
+
+\section{Resultados de simulación}
+Cada controlador se evalúa desde $x=\dot x=\omega=0$, $\theta=3^\circ$ durante 4~s. Se integra con Runge--Kutta de cuarto orden, retención del mando y $T_s=10$~ms. Se compara la misma ley discretizada que usará la placa. Además del caso nominal se aplica un pulso aditivo equivalente a 25 PWM entre 1.00 y 1.12~s, se reduce la ganancia del motor un 20\,\% o se añade ruido de medición de desviaciones $0.05^\circ$ y $1^\circ$/s. Los tres cambios se ensayan por separado.
+
+\begin{table}[tb]\centering
+\caption{Recuperación nominal. $t_s$ en s; IAE en grados\,s; sobrepaso $M_o$ en \%; esfuerzo eficaz en PWM.}
+\small\input{generados/nominal}
+\end{table}
+El IAE integra $|e|$ durante 4~s. El sobrepaso mide la máxima excursión al lado opuesto respecto de la inclinación inicial. \ComparacionNominal La deriva nominal al cabo de 4~s se sitúa entre \DerivaRango~cm según el controlador.
+
+\grafica{comparacion}{pulso}{Respuesta simulada desde $3^\circ$. El pulso actúa entre 1.00 y 1.12~s. Se muestran los primeros 1.7~s para distinguir la recuperación.}
+\grafica{comparacion}{robustez}{Error absoluto integrado en cuatro escenarios simulados. Cada grupo incluye la misma condición inicial y el mismo horizonte.}
+Con el motor al 80\,\%, el IAE más bajo corresponde a \MejorMotor. Con ruido, el mínimo corresponde a \MejorRuido. Los cinco diseños cumplen las tres metas en los cuatro escenarios. Un solo nivel de incertidumbre y una realización de ruido permiten comparar sensibilidad, aunque quedan por cuantificar las variaciones entre corridas.
+
+\section{Resultados en tiempo real}
+La corrida LQR contiene \Muestras{} muestras activas y consecutivas en \Duracion~s. El periodo mediano es 10.000~ms y el máximo, \PeriodoMax~ms. La IMU suministra un ángulo filtrado con contribuciones de 0.98 en la rama giroscópica y 0.02 en la acelerométrica. El pico aplicado es \PicoLqr~PWM, sin muestras saturadas. El error RMS es \RmsLqr$^\circ$ y el desplazamiento neto de los encoders es \Deriva~cm.
+\grafica{toma_datos}{registro_lqr}{Medición física con el LQR. El desplazamiento se expresa respecto de la primera muestra; la posición no intervenía en el mando.}
+\input{generados/banco}
+
+\section{Análisis comparativo}
+En la reserva temporal, la red neuronal y ANFIS aproximan el mando LQR con RMSE de \RedMando{} y \AnfisMando{} PWM. Para la predicción angular a uno y diez pasos, el NARX alcanza \NarxUno$^\circ$ y \NarxDiez$^\circ$; mantener el último ángulo medido da \RefUno$^\circ$ y \RefDiez$^\circ$, respectivamente. El modelo físico, inicializado con el estado medido y excitado con el PWM registrado, da \FisicoDiez$^\circ$ a diez pasos. A 100 ms, el modelo físico supera el error de persistencia. Su ganancia heredada y el actuador instantáneo requieren identificación antes de transferir el orden de desempeño al robot. Ninguno de los tres bloques aporta una validación entre corridas independientes.
+
+Para los ensayos inteligentes, la placa interpola cada ley en una malla de $81\times81$ y registra tiempo de inferencia, periodo efectivo, mando previo al actuador y PWM aplicado. Cinco mapas de enteros de 16 bits ocupan 65\,610 bytes. La adquisición comprueba el identificador de las tablas antes del armado. Comparar cuatro segundos desde el mismo estado inicial medido permite contrastar RMS angular y esfuerzo. El retardo de sensor, el rozamiento y la batería pueden explicar discrepancias; su aporte debe estimarse en la planta.
+
+\section{Conclusiones y trabajo futuro}
+En el modelo adoptado hay una elección cuantificable entre bajo sobrepaso, error integrado y esfuerzo. La captura real acredita regulación angular local con el LQR y revela deriva. Para evaluar la dinámica fuera de ese régimen se requieren tres corridas independientes en lazo cerrado con perturbación externa registrada y secuencias distintas para identificación, validación y prueba. Debe comprobarse que la excitación modifica efectivamente el PWM tras la zona muerta. El contraste final requiere repetir los cinco controladores con condiciones iniciales comparables y documentar las pruebas en video.
+
+\begin{thebibliography}{9}
+\bibitem{joe} Grasser, F., D'Arrigo, A., Colombi, S. y Rufer, A. (2002). JOE: A mobile, inverted pendulum. \emph{IEEE Transactions on Industrial Electronics}, 49, 107--114.
+\bibitem{mamdani} Mamdani, E. y Assilian, S. (1975). An experiment in linguistic synthesis with a fuzzy logic controller. \emph{International Journal of Man-Machine Studies}, 7, 1--13.
+\bibitem{jang} Jang, J.-S. R. (1993). ANFIS: Adaptive-network-based fuzzy inference system. \emph{IEEE Transactions on Systems, Man, and Cybernetics}, 23, 665--685.
+\bibitem{curso} Equipo docente MT5307 (2026). Material de laboratorios de control difuso, PSO y ANFIS, y ejemplos de redes neuronales. UTEC.
+\bibitem{mw} MathWorks (2026). \emph{Fuzzy Logic Toolbox y Global Optimization Toolbox}. Documentación de MATLAB R2026a.
+\end{thebibliography}
+\end{document}

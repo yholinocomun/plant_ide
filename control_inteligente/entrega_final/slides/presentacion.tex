@@ -1,0 +1,163 @@
+% Formato Beamer que se utilizó en el avance.
+\pdfminorversion=7
+\documentclass[spanish,aspectratio=43,xcolor={dvipsnames,table}]{beamer}
+\def\documenttitle{Control inteligente de un robot balancín}
+\def\documentsubtitle{Cinco técnicas de regulación angular}
+\def\documentsubject{Comparación de simulaciones y referencia experimental}
+\def\documentauthor{Comun · Goicochea · Victorio · Cordova}
+\def\coursename{Control inteligente}\def\coursecode{MT5307}
+\def\universityname{}\def\universityfaculty{}\def\universitydepartment{}
+\def\universitydepartmentimage{}\def\universitylocation{}
+\title[Control inteligente]{\documenttitle}
+\subtitle{\documentsubtitle}
+\author[Comun · Goicochea · Victorio · Cordova]{Yholiño Comun\\Carlos Goicochea\\Mabel Victorio\\Leydi Cordova}
+\institute[MT5307]{Control inteligente · MT5307\\Docente: Iván Yupanqui Tello}
+\date{Proyecto final · Noviembre de 2026}
+\input{template}
+\input{generados/cifras}
+\newcommand{\graf}[2]{\begin{center}\includegraphics[width=.95\linewidth,height=#2cm,keepaspectratio]{imagenes/img_#1.pdf}\end{center}}
+\pdfstringdefDisableCommands{\def\\{ }}
+\begin{document}
+\templatePagecfg
+\templateFinalcfg
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\leavevmode\hbox{%
+\begin{beamercolorbox}[wd=.70\paperwidth,ht=2.7ex,dp=1.2ex,leftskip=1em]{title in head/foot}Robot balancín · Regulación angular\end{beamercolorbox}%
+\begin{beamercolorbox}[wd=.30\paperwidth,ht=2.7ex,dp=1.2ex,rightskip=1em plus1fil]{date in head/foot}\hfill\insertframenumber/\inserttotalframenumber\end{beamercolorbox}}}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{Equilibrio angular y desplazamiento}
+Cuando el cuerpo se inclina, las ruedas deben mover el punto de apoyo. El robot puede recuperar la vertical y terminar en otra posición.
+\begin{block}{Objetivo}
+Regular el ángulo a $0^\circ$ con mando limitado a $\pm255$ PWM. Los encoders permiten cuantificar cuánto se desplazó el eje.
+\end{block}
+\begin{tabular}{ll}\toprule
+Condición inicial simulada & $3^\circ$ desde el reposo\\
+Banda y establecimiento & $\pm0.5^\circ$ en menos de 1.5 s\\
+Sobrepaso admisible & 20\,\% de la inclinación inicial\\
+Error RMS en el último segundo & Menor que $0.5^\circ$\\\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Equilibrio medido con el LQR}
+\graf{toma_datos/registro_lqr}{5.5}
+\centering \Muestras{} muestras consecutivas en \Duracion~s.\\
+Error RMS de \RmsLqr$^\circ$ y desplazamiento neto de \Deriva~cm.
+\end{frame}
+
+\begin{frame}{Qué aporta la captura al diseño}
+\begin{columns}[c]\column{.54\textwidth}
+\graf{toma_datos/cobertura}{4.6}
+\column{.43\textwidth}
+El PWM aplicado alcanzó \PicoLqr{} cuentas. El error se mantuvo entre \MinError$^\circ$ y \MaxError$^\circ$.
+\medskip
+
+El mando varió por realimentación. La excitación externa permaneció en cero.
+\end{columns}
+\begin{block}{Alcance experimental}
+La captura sirve para aprender la acción local del LQR. Identificar la planta exige variar su entrada y comprobar la predicción en otra corrida.
+\end{block}
+\end{frame}
+
+\begin{frame}{Modelo del robot y del actuador}
+El estado incluye posición, velocidad, ángulo y velocidad angular. La masa del cuerpo y las ruedas acopla traslación y rotación.
+\begin{align*}
+P\ddot x + Ml\cos\theta\,\ddot\theta &= \tau/r + Ml\sin\theta\,\dot\theta^2,\\
+Ml\cos\theta\,\ddot x+I_p\ddot\theta &= Mgl\sin\theta-\tau .
+\end{align*}
+Con la polaridad de la placa, $\tau=-0.00054u$ N\,m. La ganancia es un supuesto del modelo.
+\begin{block}{Del mando al motor}
+Cada 10 ms se trunca el mando. Por debajo de 3 cuentas se aplica cero. En los demás casos se añaden 30 cuentas de compensación y se limita la magnitud a 255.
+\end{block}
+\end{frame}
+
+\begin{frame}{Mamdani y Sugeno}
+\begin{columns}[c]\column{.49\textwidth}\centering\textbf{Mamdani}\graf{controlador_mamdani/ley}{3.4}
+Mínimo y máximo para combinar reglas. El centroide produce el mando.
+\column{.49\textwidth}\centering\textbf{Sugeno}\graf{controlador_sugeno/ley}{3.4}
+El producto activa las reglas. El mando es un promedio de sus consecuentes constantes.
+\end{columns}
+\medskip
+Las 25 reglas combinan error y velocidad del error. Si estas señales tienen signos opuestos, moderan la acción sobre las ruedas.
+\end{frame}
+
+\begin{frame}{Sintonía del PD mediante PSO}
+\begin{columns}[c]\column{.51\textwidth}
+\graf{controlador_pso/respuesta}{4.6}
+\centering Recuperación nominal simulada.
+\column{.46\textwidth}
+Cada partícula propone un par de ganancias. El costo penaliza el error absoluto y el PWM aplicado.
+\[
+J=\sum T_s(|e|+0.002|u|)
+\]
+16 partículas, hasta 18 iteraciones y dos condiciones de diseño.
+\end{columns}
+\begin{block}{Ley seleccionada}
+$u_c=\KpPso\,e+\KdPso\,\dot e$ con entradas en grados y grados/s.
+\end{block}
+\end{frame}
+
+\begin{frame}{Control neuronal y predicción NARX}
+\textbf{Red de mando.} Dos entradas, ocho neuronas ocultas y una salida. La red aprende el mando LQR antes de la compensación. Su error de prueba es \RedMando{} PWM.
+\medskip
+
+\textbf{Predictor de ángulo.} El NARX usa dos ángulos y dos mandos aplicados para estimar el próximo incremento angular.
+\begin{center}\begin{tabular}{lrr}\toprule
+RMSE angular & 10 ms & 100 ms\\\midrule
+NARX & \NarxUno$^\circ$ & \NarxDiez$^\circ$\\
+Mantener el último ángulo & \RefUno$^\circ$ & \RefDiez$^\circ$\\\bottomrule
+\end{tabular}\end{center}
+La prueba usa el tramo final de la misma corrida. A 100 ms el modelo físico obtiene \FisicoDiez$^\circ$, por encima de la persistencia. Su calibración sigue pendiente.
+\end{frame}
+
+\begin{frame}{ANFIS aprende reglas locales}
+\begin{columns}[c]\column{.53\textwidth}
+\graf{controlador_anfis/ley}{4.5}
+\column{.45\textwidth}
+Tres gaussianas por entrada generan nueve reglas con consecuentes lineales.
+\medskip
+
+El ajuste híbrido alterna mínimos cuadrados y gradiente. Se elige la época con menor error de validación.
+\end{columns}
+\begin{block}{Prueba temporal}
+La ley exportada obtiene \AnfisMando{} PWM de RMSE al reproducir el mando LQR. La regulación se evalúa por separado en lazo cerrado.
+\end{block}
+\end{frame}
+
+\begin{frame}{Recuperación nominal en simulación}
+\begin{center}\input{generados/nominal}\end{center}
+$t_s$ en segundos, IAE en grados\,s, sobrepaso $M_o$ en porcentaje y esfuerzo eficaz en PWM.
+\begin{block}{Elección según el objetivo}
+ANFIS acumula el menor error. Mamdani casi evita el cruce al lado opuesto. El PD sintonizado necesita el menor esfuerzo eficaz.
+\end{block}
+\end{frame}
+
+\begin{frame}{Respuesta a una perturbación de mando}
+\graf{comparacion/pulso}{5.15}
+\centering El modelo recibe 25 PWM adicionales entre 1.00 y 1.12 s.\\
+Los cinco controladores recuperan la banda de $\pm0.5^\circ$.
+\end{frame}
+
+\begin{frame}{Sensibilidad al ruido y al motor}
+\graf{comparacion/robustez}{5.1}
+\centering Con un 20\,\% menos de ganancia, Mamdani presenta el menor IAE.\\ Con ruido de medición, el menor IAE corresponde a PD-PSO.
+\end{frame}
+
+\begin{frame}{Implementación y contraste físico}
+El ESP32-S3 lee la MPU6050 y los encoders. Cada 10 ms interpola una de cinco superficies y aplica la compensación del motor.
+\medskip
+
+El registro vincula técnica, ángulo, PWM, periodo real y tiempo de inferencia. La comparación parte del estado inicial medido de cada ensayo.
+\begin{block}{Evidencia disponible}
+\input{generados/banco}
+\end{block}
+\end{frame}
+
+\begin{frame}{Conclusiones}
+\begin{itemize}
+\item Las cinco leyes recuperan la vertical en el modelo. La que reduce más el error integrado cambia al debilitar el motor o añadir ruido.
+\item En el robot, el LQR sostuvo el equilibrio durante \Duracion~s y el eje avanzó \Deriva~cm. Regular posición exige otro objetivo de control.
+\item Para contrastar los diseños se necesitan corridas independientes con excitación medida, ensayos repetidos por técnica y evidencia en video.
+\end{itemize}
+\end{frame}
+\end{document}
