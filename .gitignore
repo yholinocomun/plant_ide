@@ -1,9 +1,22 @@
-
-plots/*.png
+# Entornos y caches locales
+.venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .DS_Store
-
-# VS Code
 .vscode/
-**/.vscode/
+.MATLABDriveTag
+*.slxc
+slprj/
+# Auxiliares de LaTeX; se conservan los PDF finales y las graficas
+*.aux
+*.out
+*.toc
+*.nav
+*.snm
+*.spl
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.log
+control_inteligente/entrega_final/matlab/resultados/latex/
